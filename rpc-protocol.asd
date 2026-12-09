@@ -1,7 +1,7 @@
 (defsystem "rpc-protocol"
   :version "0.2.0"
   :description "CLOS RPC protocol for cl-stack (interaction modes + codec GFs; encoding-agnostic)"
-  :author "egao1980"
+  :author "Nikolai Matiushev"
   :license "MIT"
   :serial t
   :pathname "src"
