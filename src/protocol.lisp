@@ -82,7 +82,9 @@ RPC-SERVE passes its options on, so (rpc-serve handler :transport tr
 
 (defgeneric backend-rpc-serve (transport handler &key)
   (:documentation "Unary serve. HANDLER is (lambda (method params) → result).
-Returns a stop function or the transport."))
+Returns a stop function or the transport. Methods name their own options
+(RPC-SERVE passes them on). A transport that authenticates binds
+*RPC-PRINCIPAL* around each handler call (see there)."))
 
 (defgeneric backend-rpc-call-stream (transport method params &key timeout id metadata)
   (:documentation "Open :call-stream (one request, many responses). → rpc-stream.
@@ -153,8 +155,17 @@ PARAMS is the request; the backend sends it."))
   "Fire-and-forget :notify."
   (backend-rpc-notify (%ensure-transport transport) method params))
 
-(defun rpc-serve (handler &key (transport *rpc-transport*))
-  (backend-rpc-serve (%ensure-transport transport) handler))
+(defun %options-without-transport (options)
+  (loop for (key value) on options by #'cddr
+        unless (eq key :transport) collect key and collect value))
+
+(defun rpc-serve (handler &rest options &key (transport *rpc-transport*) &allow-other-keys)
+  "Unary serve on TRANSPORT. HANDLER is (lambda (method params) → result).
+OPTIONS other than :TRANSPORT go to BACKEND-RPC-SERVE (0.3.0), e.g. :HOST,
+:PORT, :AUTHENTICATE; an option the backend does not take is an error.
+The handler reads the caller from *RPC-PRINCIPAL*."
+  (apply #'backend-rpc-serve (%ensure-transport transport) handler
+         (%options-without-transport options)))
 
 (defun rpc-call-stream (method params &key timeout id metadata
                         (transport *rpc-transport*))
@@ -183,8 +194,11 @@ PARAMS is the request; the backend sends it."))
 (defun rpc-close (stream-or-transport &key)
   (backend-rpc-close stream-or-transport))
 
-(defun rpc-serve-stream (handler &key (transport *rpc-transport*))
-  (backend-rpc-serve-stream (%ensure-transport transport) handler))
+(defun rpc-serve-stream (handler &rest options &key (transport *rpc-transport*) &allow-other-keys)
+  "Stream serve on TRANSPORT. OPTIONS other than :TRANSPORT go to
+BACKEND-RPC-SERVE-STREAM (0.3.0), as in RPC-SERVE."
+  (apply #'backend-rpc-serve-stream (%ensure-transport transport) handler
+         (%options-without-transport options)))
 
 (defun rpc-invoke (method params &key (mode :call-response) timeout id metadata
                    (transport *rpc-transport*))
