@@ -8,6 +8,12 @@
              (format s "rpc error ~a~@[: ~a~]"
                      (rpc-error-code c) (rpc-error-message c)))))
 
+(define-condition rpc-transport-error (rpc-error) ()
+  (:documentation "The backend could not establish or maintain the RPC connection."))
+
+(define-condition rpc-timeout (rpc-transport-error) ()
+  (:documentation "The RPC call timed out waiting for a reply."))
+
 (define-condition rpc-method-not-found (rpc-error) ()
   (:default-initargs :code -32601 :message "Method not found"))
 

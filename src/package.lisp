@@ -5,6 +5,8 @@
            #:rpc-error-message
            #:rpc-error-code
            #:rpc-error-data
+           #:rpc-transport-error
+           #:rpc-timeout
            #:rpc-method-not-found
            #:rpc-invalid-params
 
