@@ -128,3 +128,51 @@
       (rpc-protocol:rpc-close s))
     (ok (equal '(:bidi-stream "Chat")
                (first (mock-calls tr))))))
+
+;;; 0.3.0: *rpc-principal* (rpc-protocol#10) and option forwarding.
+
+(defclass options-transport (rpc-protocol:rpc-transport)
+  ((seen :initform nil :accessor seen-options)))
+
+;; A 0.3.0-style backend: its serve methods take their own options.
+(defmethod rpc-protocol:backend-rpc-serve ((transport options-transport) handler
+                                           &key host port authenticate)
+  (setf (seen-options transport)
+        (list :serve handler :host host :port port :authenticate authenticate))
+  transport)
+
+(defmethod rpc-protocol:backend-rpc-serve-stream ((transport options-transport) handler
+                                                  &key host)
+  (setf (seen-options transport) (list :serve-stream handler :host host))
+  transport)
+
+(deftest rpc-principal-is-a-documented-special
+  (ok (null rpc-protocol:*rpc-principal*))
+  (ok (stringp (documentation 'rpc-protocol:*rpc-principal* 'variable)))
+  (let ((rpc-protocol:*rpc-principal* "alice"))
+    (ok (equal "alice" (symbol-value 'rpc-protocol:*rpc-principal*)))))
+
+(deftest rpc-serve-forwards-options
+  (let ((tr (make-instance 'options-transport))
+        (authenticate (lambda (request) (declare (ignore request)) "alice")))
+    (ok (eq tr (rpc-protocol:rpc-serve #'list :transport tr :host "127.0.0.1" :port 9
+                                              :authenticate authenticate)))
+    (ok (equal (list :serve #'list :host "127.0.0.1" :port 9 :authenticate authenticate)
+               (seen-options tr)))
+    (let ((rpc-protocol:*rpc-transport* tr))
+      (rpc-protocol:rpc-serve #'list :port 10)
+      (ok (equal (list :serve #'list :host nil :port 10 :authenticate nil)
+                 (seen-options tr))))
+    (ok (eq tr (rpc-protocol:rpc-serve-stream #'list :transport tr :host "::1")))
+    (ok (equal (list :serve-stream #'list :host "::1") (seen-options tr)))))
+
+(deftest rpc-serve-keeps-0.2-backend-methods
+  ;; MOCK-TRANSPORT's method has the 0.2.0 shape (transport handler &key):
+  ;; no options in, the same call as before.
+  (let ((tr (make-instance 'mock-transport)))
+    (ok (eq tr (rpc-protocol:rpc-serve #'list :transport tr)))
+    (ok (equal (list :serve #'list) (first (mock-calls tr))))
+    ;; An option that backend does not take is an error, never dropped quietly.
+    (ok (signals (rpc-protocol:rpc-serve #'list :transport tr
+                                                :authenticate (constantly "alice"))
+                 'error))))
