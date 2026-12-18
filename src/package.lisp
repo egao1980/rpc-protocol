@@ -62,6 +62,7 @@
            #:+invalid-request+
            #:+method-not-found+
            #:+invalid-params+
-           #:+internal-error+))
+           #:+internal-error+
+           #:*rpc-principal*))
 
 (in-package #:rpc-protocol)

@@ -19,6 +19,28 @@
 (defvar *rpc-transport* nil)
 (defvar *rpc-codec* nil)
 
+(defvar *rpc-principal* nil
+  "Who is calling, as the serving transport authenticated them (0.3.0): an
+opaque, EQUAL-comparable value such as a user id, key id or certificate
+subject, never the raw credential. NIL means anonymous.
+
+Who binds it: the transport that serves the request (its BACKEND-RPC-SERVE or
+BACKEND-RPC-SERVE-STREAM method, or the app that method serves), around each
+handler call, in the thread that runs the handler, from the transport's own
+authentication step and nothing else. The HTTP transports take :AUTHENTICATE,
+a function of the request (the Clack env) to a principal or NIL, called once
+per HTTP request before the handler runs; without it, or when it returns NIL,
+they bind NIL and the handler runs anonymously. Refusing a caller is not the
+transport's job: put a gate in front of the app (middleware-protocol).
+Transports that do not authenticate (in-process, stdio) leave it alone: the
+handler sees the value of the thread that runs it.
+
+Handlers only read it. A handler must never take a principal from the request
+payload (params, a field or header it parses itself): the caller chooses that
+value. A handler that hands work to another thread captures the value first.
+RPC-SERVE passes its options on, so (rpc-serve handler :transport tr
+:authenticate fn) reaches the backend.")
+
 (defparameter +rpc-interaction-modes+
   '(:call-response :notify :call-stream :client-stream :bidi-stream)
   "Supported interaction modes. gRPC maps 1:1 except :notify (no wire equivalent).")
