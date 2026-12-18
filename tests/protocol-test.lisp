@@ -190,6 +190,13 @@
     (ok (eq tr (rpc-protocol:rpc-serve-stream #'list :transport tr :host "::1")))
     (ok (equal (list :serve-stream #'list :host "::1") (seen-options tr)))))
 
+(deftest reject-unknown-stream-options-before-serving
+  (let ((transport (make-instance 'options-transport)))
+    (ok (signals (rpc-protocol:rpc-serve-stream #'list :transport transport
+                                                       :authenticate (constantly "alice"))
+                 'error))
+    (ok (null (seen-options transport)))))
+
 (deftest rpc-serve-keeps-0.2-backend-methods
   ;; MOCK-TRANSPORT's method has the 0.2.0 shape (transport handler &key):
   ;; no options in, the same call as before.
