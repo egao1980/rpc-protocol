@@ -20,4 +20,4 @@
 ;;; the project files this lock was resolved from
 (:inputs
  (("rpc-protocol.asd"
-   "sha256:e514426b6c410ccc04a8c3155e77302cd631e2f3fe3c4c932e6e4e09215eee02")))
+   "sha256:0fe2adec5886de142242bcd2026d762f34ab791f33ab20421ce8e07702a25993")))

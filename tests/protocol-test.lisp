@@ -58,6 +58,30 @@
   (declare (ignore timeout))
   (or (pop (mock-inbox stream)) :eof))
 
+(deftest transport-errors-preserve-rpc-fields
+  (let* ((data (list :peer "local"))
+         (failure (make-condition 'rpc-protocol:rpc-transport-error
+                                  :code -32001 :message "peer closed" :data data)))
+    (ok (typep failure 'rpc-protocol:rpc-error))
+    (ok (= -32001 (rpc-protocol:rpc-error-code failure)))
+    (ok (string= "peer closed" (rpc-protocol:rpc-error-message failure)))
+    (ok (eq data (rpc-protocol:rpc-error-data failure)))))
+
+(deftest timeout-is-a-transport-error
+  (let ((timeout (make-condition 'rpc-protocol:rpc-timeout)))
+    (ok (typep timeout 'rpc-protocol:rpc-transport-error))
+    (ok (typep timeout 'rpc-protocol:rpc-error))
+    (ok (= rpc-protocol:+internal-error+ (rpc-protocol:rpc-error-code timeout)))
+    (ok (not (typep (make-condition 'rpc-protocol:rpc-transport-error)
+                    'rpc-protocol:rpc-timeout)))))
+
+(deftest peer-errors-are-not-transport-errors
+  (let ((reply (make-condition 'rpc-protocol:rpc-error
+                               :code rpc-protocol:+internal-error+ :message "timeout")))
+    (ok (not (typep reply 'rpc-protocol:rpc-transport-error)))
+    (ok (not (typep (make-condition 'rpc-protocol:rpc-invalid-params)
+                    'rpc-protocol:rpc-transport-error)))))
+
 (deftest no-transport-signals
   (let ((rpc-protocol:*rpc-transport* nil))
     (ok (signals (rpc-protocol:rpc-call "ping" nil)
@@ -165,6 +189,13 @@
                  (seen-options tr))))
     (ok (eq tr (rpc-protocol:rpc-serve-stream #'list :transport tr :host "::1")))
     (ok (equal (list :serve-stream #'list :host "::1") (seen-options tr)))))
+
+(deftest reject-unknown-stream-options-before-serving
+  (let ((transport (make-instance 'options-transport)))
+    (ok (signals (rpc-protocol:rpc-serve-stream #'list :transport transport
+                                                       :authenticate (constantly "alice"))
+                 'error))
+    (ok (null (seen-options transport)))))
 
 (deftest rpc-serve-keeps-0.2-backend-methods
   ;; MOCK-TRANSPORT's method has the 0.2.0 shape (transport handler &key):

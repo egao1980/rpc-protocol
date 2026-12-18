@@ -159,13 +159,32 @@ PARAMS is the request; the backend sends it."))
   (loop for (key value) on options by #'cddr
         unless (eq key :transport) collect key and collect value))
 
+#+ecl
+(defun %check-serve-options (function transport handler options)
+  ;; ECL 26.5.5 silently accepts unknown keywords on generic functions.
+  (let ((accepted '(:allow-other-keys)))
+    (dolist (method (compute-applicable-methods function (list transport handler)))
+      (multiple-value-bind (keys allow-other-keys) (function-keywords method)
+        (when allow-other-keys (return-from %check-serve-options))
+        (setf accepted (append keys accepted))))
+    (loop for (key) on options by #'cddr
+          unless (member key accepted)
+            do (error "Unsupported RPC server option ~S for ~S." key transport))))
+
+(defun %serve (function transport handler options)
+  (let ((transport (%ensure-transport transport))
+        (options (%options-without-transport options)))
+    #+ecl
+    (when (and options (not (getf options :allow-other-keys)))
+      (%check-serve-options function transport handler options))
+    (apply function transport handler options)))
+
 (defun rpc-serve (handler &rest options &key (transport *rpc-transport*) &allow-other-keys)
   "Unary serve on TRANSPORT. HANDLER is (lambda (method params) → result).
 OPTIONS other than :TRANSPORT go to BACKEND-RPC-SERVE (0.3.0), e.g. :HOST,
 :PORT, :AUTHENTICATE; an option the backend does not take is an error.
 The handler reads the caller from *RPC-PRINCIPAL*."
-  (apply #'backend-rpc-serve (%ensure-transport transport) handler
-         (%options-without-transport options)))
+  (%serve #'backend-rpc-serve transport handler options))
 
 (defun rpc-call-stream (method params &key timeout id metadata
                         (transport *rpc-transport*))
@@ -197,8 +216,7 @@ The handler reads the caller from *RPC-PRINCIPAL*."
 (defun rpc-serve-stream (handler &rest options &key (transport *rpc-transport*) &allow-other-keys)
   "Stream serve on TRANSPORT. OPTIONS other than :TRANSPORT go to
 BACKEND-RPC-SERVE-STREAM (0.3.0), as in RPC-SERVE."
-  (apply #'backend-rpc-serve-stream (%ensure-transport transport) handler
-         (%options-without-transport options)))
+  (%serve #'backend-rpc-serve-stream transport handler options))
 
 (defun rpc-invoke (method params &key (mode :call-response) timeout id metadata
                    (transport *rpc-transport*))
