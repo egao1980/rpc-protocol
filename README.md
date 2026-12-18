@@ -11,6 +11,17 @@ Lispy **CLOS** RPC for [cl-stack](https://github.com/egao1980/cl-stack) — enco
 
 Not subprocess management — see [`process-protocol`](https://github.com/egao1980/process-protocol). gRPC **wire** (channel / status / HTTP2 / C-core) stays [`grpc-protocol`](https://github.com/egao1980/grpc-protocol); call it through `rpc-protocol-grpc`.
 
+## Transport failures
+
+A backend signals `rpc-transport-error` when the connection fails and
+`rpc-timeout` when a call times out waiting for a reply. Catch the more
+specific timeout first. Both inherit the code, message and data of
+`rpc-error`. A valid error response from the peer remains an RPC error
+even if its message mentions a timeout.
+
+These conditions introduce no restarts. The caller decides whether a
+request is safe to repeat.
+
 ## Modes
 
 | Mode | API | Shape |
