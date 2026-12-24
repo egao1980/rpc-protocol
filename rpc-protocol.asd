@@ -11,7 +11,7 @@
   :in-order-to ((test-op (test-op "rpc-protocol/tests"))))
 
 (defsystem "rpc-protocol/tests"
-  :depends-on ("rpc-protocol" "rove")
+  :depends-on ("rpc-protocol" (:version "rove" "0.15.1") (:version "rove-fixtures" "0.1.2"))
   :properties (:cl-repo (:ci (:with ("dissect"))))
   :pathname "tests"
   :serial t
